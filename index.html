@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseList — Real Song Search, Local Full Tracks &amp; Doubly Linked List</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">♫</div>
+        <div>
+          <h1>PulseList</h1>
+          <p class="subtitle">Doubly Linked List Music Manager + Real Song Search (30s Previews) &amp; Full Local Audio</p>
+        </div>
+      </div>
+
+      <div class="search-cluster">
+        <select id="searchField" aria-label="Search filter field">
+          <option value="all">All Fields</option>
+          <option value="title">Song Title</option>
+          <option value="artist">Artist / Singer</option>
+          <option value="genre">Genre</option>
+        </select>
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Filter your playlist..."
+          aria-label="Filter playlist"
+        />
+      </div>
+
+      <div class="stats-pill" id="playlistStats">0 Songs • 00:00 Total</div>
+    </header>
+
+    <!-- 3-Column Main Layout: Search/Local/Add | Playlist & Nodes | History -->
+    <div class="workspace-grid">
+      <!-- Left Sidebar -->
+      <aside class="panel sidebar-panel">
+        <div class="sidebar-tabs" role="tablist">
+          <button type="button" id="tabSearchSongs" class="side-tab active">Search Songs</button>
+          <button type="button" id="tabLocalAudio" class="side-tab">Local Files</button>
+          <button type="button" id="tabAddCustom" class="side-tab">+ URL / Custom</button>
+        </div>
+
+        <!-- Tab 1: Real Song Search (iTunes 30s Previews) -->
+        <div id="searchSongsPanel">
+          <p class="hint-text">
+            Search real commercial songs (e.g., <em>Attention Charlie Puth</em>) to play official 30-second audio previews.
+          </p>
+
+          <form id="itunesSearchForm" class="catalog-search-row">
+            <input
+              type="search"
+              id="itunesQueryInput"
+              value="Attention Charlie Puth"
+              placeholder="Song or artist (e.g., Attention Charlie Puth)..."
+              aria-label="Search real songs"
+              required
+            />
+            <button type="submit" id="btnItunesSearch" class="btn btn-primary btn-xs">Search</button>
+          </form>
+
+          <div id="catalogStatus" class="catalog-status"></div>
+          <div id="catalogList" class="catalog-list"></div>
+        </div>
+
+        <!-- Tab 2: Local Full Audio Files -->
+        <div id="localAudioPanel" class="hidden">
+          <p class="hint-text">
+            Load <code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, or <code>.ogg</code> files from your device to play full-length songs locally.
+          </p>
+          <label for="localFileInput" class="btn btn-primary btn-full file-picker-label">
+            + Choose Full Audio Files
+          </label>
+          <input type="file" id="localFileInput" accept="audio/*" multiple hidden />
+          <p class="hint-text" style="margin-top: 10px;">
+            Selected files are added directly as nodes in your doubly linked list with real track duration.
+          </p>
+        </div>
+
+        <!-- Tab 3: Custom Track / Stream URL -->
+        <div id="addCustomPanel" class="hidden">
+          <p class="hint-text">
+            Add a track with a direct MP3/WAV/OGG URL. Tracks without an audio source will notify you instead of playing a random tune.
+          </p>
+          <form id="addSongForm" novalidate>
+            <div class="form-group">
+              <label for="songTitle">Song Title *</label>
+              <input type="text" id="songTitle" placeholder="e.g., Attention" required />
+            </div>
+
+            <div class="form-group">
+              <label for="songArtist">Artist / Singer *</label>
+              <input type="text" id="songArtist" placeholder="e.g., Charlie Puth" required />
+            </div>
+
+            <div class="form-group">
+              <label for="songAlbum">Album</label>
+              <input type="text" id="songAlbum" placeholder="e.g., Voicenotes" />
+            </div>
+
+            <div class="form-group">
+              <label for="songGenre">Genre</label>
+              <input type="text" id="songGenre" placeholder="e.g., Pop" />
+            </div>
+
+            <div class="form-group">
+              <label for="songUrl">Direct Audio URL (MP3 / WAV / OGG)</label>
+              <input type="url" id="songUrl" placeholder="https://example.com/song.mp3" />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="songMins">Minutes *</label>
+                <input type="number" id="songMins" min="0" max="120" value="3" required />
+              </div>
+              <div class="form-group">
+                <label for="songSecs">Seconds (0–59) *</label>
+                <input type="number" id="songSecs" min="0" max="59" value="31" required />
+              </div>
+            </div>
+
+            <p id="formError" class="error-msg" role="alert"></p>
+            <button type="submit" class="btn btn-primary btn-full">+ Add to Doubly Linked List</button>
+          </form>
+        </div>
+
+        <div class="sidebar-actions">
+          <button type="button" id="btnResetSample" class="btn btn-ghost btn-full">Restore Sample Tracks</button>
+        </div>
+      </aside>
+
+      <!-- Center Main Stage: Playlist & Doubly Linked List Visualizer -->
+      <main class="panel center-panel">
+        <div class="panel-header-row">
+          <div>
+            <h2>Queue &amp; Playlist</h2>
+            <p class="hint-text">Click any track to play • Drag rows or use ▲ / ▼ arrows to rearrange nodes</p>
+          </div>
+
+          <div class="view-tabs" role="tablist">
+            <button type="button" id="tabPlaylist" class="tab-btn active">Playlist Table</button>
+            <button type="button" id="tabNodes" class="tab-btn">Pointer Graph</button>
+          </div>
+        </div>
+
+        <!-- Table View -->
+        <div id="tableView" class="table-wrapper">
+          <table class="playlist-table">
+            <thead>
+              <tr>
+                <th style="width: 34px;"></th>
+                <th>#</th>
+                <th>Track &amp; Album</th>
+                <th>Artist</th>
+                <th>Genre</th>
+                <th>Duration</th>
+                <th>Plays</th>
+                <th>Rearrange / Actions</th>
+              </tr>
+            </thead>
+            <tbody id="playlistBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Doubly Linked List Pointer Graph View -->
+        <div id="nodesView" class="nodes-wrapper hidden">
+          <p class="nodes-caption">
+            Live doubly linked list nodes (<code>head</code>, <code>tail</code>, <code>current</code>, <code>prev</code>, <code>next</code>):
+          </p>
+          <div id="nodeChainContainer" class="node-chain"></div>
+        </div>
+
+        <div id="emptyState" class="empty-state hidden">
+          No songs match your filter or the playlist is empty.
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Listening History -->
+      <aside class="panel history-panel">
+        <div class="panel-header-row">
+          <h3>History</h3>
+          <button type="button" id="btnClearHistory" class="btn btn-ghost btn-xs">Clear</button>
+        </div>
+        <p class="hint-text">Doubly linked history list (most recent first). Click any track to replay.</p>
+        <ul id="historyList" class="history-list"></ul>
+        <div id="historyEmpty" class="empty-state-sm hidden">No tracks played yet.</div>
+      </aside>
+    </div>
+
+    <!-- Bottom Sticky Music Player Bar -->
+    <footer class="player-bar" aria-label="Music Player Controls">
+      <div class="player-track">
+        <div class="disc-art" id="discArt">♪</div>
+        <div class="track-meta-col">
+          <div class="player-title" id="npTitle">No Song Selected</div>
+          <div class="player-artist" id="npArtist">—</div>
+          <div class="player-pointers" id="npPointers">prev: NULL | next: NULL</div>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="transport-buttons">
+          <button type="button" id="btnShuffle" class="icon-btn" title="Shuffle playlist">🔀</button>
+          <button type="button" id="btnPrev" class="icon-btn" title="Previous track (prev pointer)">⏮</button>
+          <button type="button" id="btnPlayPause" class="play-circle-btn" title="Play / Pause">▶</button>
+          <button type="button" id="btnNext" class="icon-btn" title="Next track (next pointer)">⏭</button>
+          <button type="button" id="btnLoop" class="icon-btn active-toggle" title="Toggle playlist loop">🔁</button>
+        </div>
+
+        <div class="progress-row">
+          <span id="elapsedTime">00:00</span>
+          <input type="range" id="seekBar" min="0" max="100" value="0" aria-label="Track progress" />
+          <span id="totalTime">00:00</span>
+        </div>
+      </div>
+
+      <div class="player-right">
+        <label class="volume-box" title="Volume">
+          <span>🔊</span>
+          <input type="range" id="volumeBar" min="0" max="1" step="0.02" value="0.8" aria-label="Volume" />
+        </label>
+        <span class="badge-pill" id="npSource">—</span>
+      </div>
+    </footer>
+  </div>
+
+  <audio id="audioPlayer" preload="metadata"></audio>
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
